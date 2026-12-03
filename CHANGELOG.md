@@ -6,8 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security (2026-12-03 images)
+
+- **All component images refreshed to `fairdatasystems/*:2026-12-03`**, re-pinned by content digest in
+  the compose templates; `R2F/Security/` (register and scans) refreshed from our internal release
+  process, with the previous scans archived under `security_scan_output/old/`. No reachable CRITICAL;
+  the register went from 145 to 110 open findings. FDP server 11 HIGH -> 1, transformation daemon
+  6 -> 0, CARE-SM-2 toolkit 2 -> 0.
+- **Our image builds now always rebuild the operating-system layer from scratch.** Earlier builds could
+  reuse cached layers, so some images kept OS packages (OpenSSL, BusyBox, git) older than the fixed
+  versions Alpine already published. If you are running an older tag, update to this one.
+- **The FDP server image is now based on the current upstream FAIR Data Point**, and includes a fix
+  for deleting a Catalog that contains several kinds of child records (previously the delete stopped
+  part-way and the Catalog could no longer be deleted; offered upstream as FAIRDataTeam/FAIRDataPoint
+  PR #1084).
+
 ### Changed
 
+- **ERDERA configuration (`R2F/FDP_Configs/ERDERA_Base`), for new installs:**
+  - Distribution and Catalog schemas are now actually installed. Distribution no longer inherits the
+    Resource schema (DCAT 3), so Distributions no longer require theme, keyword, language, publisher
+    and contact point; title and licence are mandatory, description optional, and more than one
+    access URL is allowed.
+  - The HealthDCAT-AP namespace is corrected (`http://healthdataportal.eu/ns/health#`); health
+    categories come from the EHDS Art. 51 vocabulary.
+  - Health category, health theme, spatial coverage and personal data are optional for Datasets in
+    general and mandatory for Biobanks and Patient Registries, which are now also Datasets
+    (`dcat:Dataset`), are linked from Catalogs with `dcat:dataset`, and can hold Distributions.
+  - Example values (IRIs) moved from field labels into the help text, because the FDP web form
+    lower-cases labels.
 - The vulnerability register's `ACCEPT` decision is now called `NOT REACHABLE` (same meaning: the vulnerable
   code can't be reached in our deployment). "Accepted" reads as "known risk, tolerated", which it never
   meant. 29 rows relabelled, nothing else changed; the partner legend in `R2F/Security/VULNERABILITY_TRIAGE.md`
