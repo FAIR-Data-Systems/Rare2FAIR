@@ -6,6 +6,47 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-16 images): incomplete data from the Internal transformation
+
+**If you run R2F Internal, update to these images and run the transformation again, even if your last
+run looked fine.** Earlier images could leave Virtuoso with only part of your data.
+
+- **Tables that took over 60 seconds to transform were processed twice, and only about 200 rows were
+  loaded.** The daemon's call to the RDF transformer was silently re-sent after 60 s. The second run
+  deleted the first run's working files (an `ENOENT` error in the log), so only one chunk of rows was
+  loaded, and no error was shown. The daemon no longer re-sends, and the transformer now refuses a
+  second request for the same table while one is running.
+- **Loading into Virtuoso could lose or misplace data on large tables.** Three problems are fixed:
+  - Some records were only partly loaded (85 of 5,000 in our test).
+  - Triples without a named graph went into Virtuoso's `urn:dummy` graph and built up there with every
+    load. They now go into the install's own graph, which is replaced on each load. Your first load
+    with the new images also clears `urn:dummy`.
+  - A failed load could leave the store empty while the page still reported success.
+- **Each load now replaces the previous one only once the new data is fully in.** If loading fails, the
+  page shows an error, and the previous data stays.
+- Tested with a 5,000-row table: one trigger, all 5,000 records complete. A forced failure partway
+  through the load left the previous data untouched.
+
+### Security (2026-12-16 images)
+
+- **All component images refreshed to `fairdatasystems/*:2026-12-16`**, re-pinned by content digest in
+  the compose templates; `R2F/Security/` (register and scans) refreshed from our internal release
+  process, with the 2026-12-03 scans archived under `security_scan_output/old/`. No reachable
+  CRITICAL. The register went from 110 to 119 findings: 3 new in the RDF transformer's Node.js
+  dependencies (two `cross-spawn` HIGHs that only affect Windows, so are not reachable here, and a
+  `glob` MEDIUM we are tracking), and 6 in the MongoDB image's bundled Go tools (not reachable).
+- **Virtuoso no longer has a port on the host, in Internal or External.** Nothing used it: every
+  container reaches Virtuoso over the install's own Docker network. Neither installer asks for a
+  Virtuoso port any more. The README "Checking and querying your data" sections now use
+  `docker compose exec virtuoso isql`, run as `dba`, instead of a browser.
+- **The back-end Docker network is now internal**, in both Internal and External. Virtuoso, MongoDB,
+  the CARE-SM toolkit and the RDF transformer cannot reach the internet. In Internal only the daemon
+  has internet access, to fetch the CARE-SM-2 mapping; in External, the FDP server and its web client.
+  Existing installs keep their old network setup until reinstalled; the data fix above needs only the
+  new images.
+- Mark Wilkinson asked why Virtuoso's port was published at all, which started this, and decided to
+  make the back-end networks internal.
+
 ### Security (2026-12-03 images)
 
 - **All component images refreshed to `fairdatasystems/*:2026-12-03`**, re-pinned by content digest in
